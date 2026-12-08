@@ -1,0 +1,9 @@
+{
+  "source": "日本郵便 郵便番号データ（KEN_ALL・UTF-8版）",
+  "source_url": "https://www.post.japanpost.jp/service/search/zipcode/download/utf/zip/utf_ken_all.zip",
+  "data_date": "2026-11-30",
+  "data_label": "2026年11月30日",
+  "generated": "2026-12-08",
+  "generated_label": "2026年12月8日",
+  "records": 124531
+}

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>郵便番号検索</title>
+<meta name="description" content="郵便番号と住所の相互検索。日本郵便の郵便番号データ（KEN_ALL）に基づく静的サイト。">
+<script>
+/* suite theme: apply the stored theme before first paint (see zengin-search DESIGN.md) */
+(function(){var t='system';try{t=localStorage.getItem('suite-theme')||'system';}catch(e){}
+if(['light','dark','system'].indexOf(t)<0)t='system';
+document.documentElement.setAttribute('data-theme',t);})();
+</script>
+<link rel="stylesheet" href="suite.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="suite-header">
+  <div class="suite-brand"><a href="https://toyfer.github.io/zengin-search/">行政データツール</a></div>
+  <div class="theme-toggle" role="group" aria-label="表示テーマ">
+    <button type="button" data-theme-set="light" aria-pressed="false">ライト</button>
+    <button type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
+    <button type="button" data-theme-set="system" aria-pressed="true">自動</button>
+  </div>
+</header>
+<nav class="suite-nav" aria-label="ツール一覧">
+  <a href="https://toyfer.github.io/zengin-search/">全銀コード検索</a>
+  <a href="https://toyfer.github.io/postal-search/" aria-current="page">郵便番号検索</a>
+  <a href="https://toyfer.github.io/abr-address-normalizer/">住所正規化</a>
+</nav>
+
+<h1 class="page-title">郵便番号検索</h1>
+<p class="lead">郵便番号・住所の正引き／逆引き検索</p>
+
+<main>
+  <div class="card">
+  <div class="tabs" role="tablist">
+    <button id="tab-zip" class="tab active" role="tab" aria-selected="true" aria-controls="panel-zip">郵便番号から検索</button>
+    <button id="tab-addr" class="tab" role="tab" aria-selected="false" aria-controls="panel-addr">住所から検索</button>
+  </div>
+
+  <section id="panel-zip" role="tabpanel" aria-labelledby="tab-zip">
+    <div class="field">
+      <label for="zip-query">郵便番号</label>
+      <input id="zip-query" type="text" inputmode="numeric" placeholder="例：100-0001 ／ 1000001 ／ 100" autocomplete="off" aria-controls="results">
+      <p class="hint">7桁（ハイフンあり・なし）で住所を検索します。3桁だけ入力すると、その番号帯の一覧を表示します。入力すると自動で検索します。</p>
+    </div>
+  </section>
+
+  <section id="panel-addr" class="hidden" role="tabpanel" aria-labelledby="tab-addr">
+    <div class="field-row">
+      <div class="field field-pref">
+        <label for="pref-select">都道府県（任意）</label>
+        <select id="pref-select">
+          <option value="">自動で判定</option>
+        </select>
+      </div>
+      <div class="field field-addr">
+        <label for="addr-query">住所（市区町村・町域）</label>
+        <input id="addr-query" type="text" placeholder="例：千代田区 丸の内 ／ 仙台市青葉区" autocomplete="off" aria-controls="results">
+      </div>
+    </div>
+    <p class="hint">市区町村名や町域名の一部で検索できます。漢字・カナ・ひらがなOK、スペースで区切ると絞り込みます。都道府県は住所から自動判定もできます。入力すると自動で検索します。</p>
+  </section>
+  </div>
+
+  <p id="status" class="status" aria-live="polite"></p>
+  <p><button id="retry-btn" type="button" class="btn-chip hidden">再試行</button></p>
+  <p id="alert" class="visually-hidden" role="alert"></p>
+  <div id="results"></div>
+</main>
+
+<footer class="suite-footer">
+  <p>データ出典：<a href="https://www.post.japanpost.jp/zipcode/download.html">日本郵便「郵便番号データダウンロード」</a>（KEN_ALL・UTF-8版）
+  ／ データ時点：<span id="data-date">読み込み中…</span>
+  ／ このページのデータ更新：<span id="data-generated">—</span>
+  ／ 収録：<span id="data-records">—</span>件</p>
+  <p class="note">本サイトは非公式の検索ツールです。正式な郵便番号は日本郵便でご確認ください。</p>
+  <p class="note">同じスイートのツール：<a href="https://toyfer.github.io/zengin-search/">全銀コード検索</a>／<a href="https://toyfer.github.io/abr-address-normalizer/">住所正規化</a></p>
+</footer>
+
+<script>
+/* suite theme toggle (vendored snippet — canonical text in zengin-search DESIGN.md) */
+(function(){var KEY='suite-theme';var root=document.documentElement;
+function apply(t){if(['light','dark','system'].indexOf(t)<0)t='system';
+root.setAttribute('data-theme',t);try{localStorage.setItem(KEY,t);}catch(e){}
+document.querySelectorAll('[data-theme-set]').forEach(function(b){
+b.setAttribute('aria-pressed',b.getAttribute('data-theme-set')===t?'true':'false');});}
+var cur='system';try{cur=localStorage.getItem(KEY)||'system';}catch(e){}
+apply(cur);
+document.querySelectorAll('[data-theme-set]').forEach(function(b){
+b.addEventListener('click',function(){apply(b.getAttribute('data-theme-set'));});});})();
+</script>
+<script src="app.js"></script>
+</body>
+</html>
