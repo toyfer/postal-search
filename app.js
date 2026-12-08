@@ -14,6 +14,7 @@ const state = {
   prefs: null,           // [[pp, name, kana], ...]
   cities: null,          // [[pp, pref, city, cityKana], ...]
   lastSearch: null,      // エラー時の再試行用
+  seq: 0,                // 検索の世代番号（遅い応答が新しい結果を上書きしないため）
 };
 
 /* ---------- 正規化 ---------- */
@@ -118,6 +119,7 @@ function renderError() {
 /* ---------- 郵便番号から検索 ---------- */
 async function zipSearch() {
   state.lastSearch = zipSearch;
+  const seq = ++state.seq;
   const d = normDigits($("zip-query").value);
   resultsEl().innerHTML = "";
   statusEl().textContent = "";
@@ -127,6 +129,7 @@ async function zipSearch() {
   try {
     if (d.length === 7) {
       const bucket = await loadZipBucket(d.slice(0, 3));
+      if (seq !== state.seq) return;
       const recs = (bucket[d] || []).map((r) => ({
         zip: d, pref: r[0], city: r[1], town: r[2], tK: r[5],
       }));
@@ -136,6 +139,7 @@ async function zipSearch() {
     }
     if (d.length === 3) {
       const bucket = await loadZipBucket(d);
+      if (seq !== state.seq) return;
       const rows = [];
       for (const [zip, recs] of Object.entries(bucket)) {
         for (const r of recs) rows.push({ zip, pref: r[0], city: r[1], town: r[2], tK: r[5] });
@@ -177,6 +181,7 @@ async function resolvePrefs(rawNorm, tokens) {
 
 async function addrSearch() {
   state.lastSearch = addrSearch;
+  const seq = ++state.seq;
   const raw = $("addr-query").value.trim();
   resultsEl().innerHTML = "";
   statusEl().textContent = "";
@@ -200,6 +205,7 @@ async function addrSearch() {
     let rows = [];
     for (const pp of pps) {
       const prefRows = await loadPref(pp);
+      if (seq !== state.seq) return;
       rows = rows.concat(prefRows.filter((r) => tokens.every((t) => r._h.includes(t))));
     }
     rows.sort((a, b) => a.zip.localeCompare(b.zip));

@@ -17,7 +17,7 @@ document.documentElement.setAttribute('data-theme',t);})();
 </head>
 <body>
 <header class="suite-header">
-  <div class="suite-brand"><a href="https://toyfer.github.io/zengin-search/">行政データツール</a></div>
+  <div class="suite-brand">行政データツール</div>
   <div class="theme-toggle" role="group" aria-label="表示テーマ">
     <button type="button" data-theme-set="light" aria-pressed="false">ライト</button>
     <button type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
@@ -52,7 +52,7 @@ document.documentElement.setAttribute('data-theme',t);})();
     <div class="field-row">
       <div class="field field-pref">
         <label for="pref-select">都道府県（任意）</label>
-        <select id="pref-select">
+        <select id="pref-select" aria-controls="results">
           <option value="">自動で判定</option>
         </select>
       </div>
