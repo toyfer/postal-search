@@ -40,34 +40,38 @@ async function fetchJSON(url) {
   }
   return res.json();
 }
-/* Caches store promises so concurrent searches share one fetch. */
-async function loadZipBucket(ddd) {
-  if (!state.zipCache.has(ddd)) {
-    state.zipCache.set(ddd, (async () => {
-      try {
-        return await fetchJSON(`data/zip/${ddd}.json`);
-      } catch (e) {
-        /* Prefixes with no assigned codes have no bucket file: that is
-           "not found", not a network error. */
-        if (e.status === 404) return {};
-        throw e;
-      }
-    })());
+/* Caches store promises so concurrent searches share one fetch.
+   A rejected promise is evicted immediately, so the retry button (and any
+   later search) genuinely re-fetches instead of replaying the failure. */
+function cachePromise(map, key, factory) {
+  if (!map.has(key)) {
+    const p = factory();
+    p.catch(() => { if (map.get(key) === p) map.delete(key); });
+    map.set(key, p);
   }
-  return state.zipCache.get(ddd);
+  return map.get(key);
+}
+async function loadZipBucket(ddd) {
+  return cachePromise(state.zipCache, ddd, async () => {
+    try {
+      return await fetchJSON(`data/zip/${ddd}.json`);
+    } catch (e) {
+      /* Prefixes with no assigned codes have no bucket file: that is
+         "not found", not a network error. (Resolves, so it stays cached.) */
+      if (e.status === 404) return {};
+      throw e;
+    }
+  });
 }
 async function loadPref(pp) {
-  if (!state.prefCache.has(pp)) {
-    state.prefCache.set(pp, (async () => {
-      const rows = await fetchJSON(`data/pref/${pp}.json`);
-      return rows.map((r) => ({
-        zip: r[0], pref: r[1], city: r[2], town: r[3],
-        pK: r[4], cK: r[5], tK: r[6],
-        _h: norm(r[1] + r[2] + r[3] + r[4] + r[5] + r[6]),
-      }));
-    })());
-  }
-  return state.prefCache.get(pp);
+  return cachePromise(state.prefCache, pp, async () => {
+    const rows = await fetchJSON(`data/pref/${pp}.json`);
+    return rows.map((r) => ({
+      zip: r[0], pref: r[1], city: r[2], town: r[3],
+      pK: r[4], cK: r[5], tK: r[6],
+      _h: norm(r[1] + r[2] + r[3] + r[4] + r[5] + r[6]),
+    }));
+  });
 }
 async function loadPrefs() {
   if (!state.prefs) state.prefs = await fetchJSON("data/prefs.json");
@@ -167,6 +171,7 @@ async function zipSearch() {
     }
     statusEl().textContent = "郵便番号7桁（または番号帯を見る場合は3桁）で入力してください。";
   } catch (e) {
+    if (seq !== state.seq) return;
     renderError();
   }
 }
@@ -236,6 +241,7 @@ async function addrSearch() {
     if (rows.length) render(rows, `住所「${raw}」`, 200);
     else renderZero(`住所「${raw}」`);
   } catch (e) {
+    if (seq !== state.seq) return;
     renderError();
   }
 }
@@ -247,6 +253,7 @@ function debounce(fn, ms) {
 }
 
 function switchMode(mode) {
+  state.seq++;  // invalidate any in-flight search from the previous mode
   state.mode = mode;
   for (const m of ["zip", "addr"]) {
     $("tab-" + m).classList.toggle("active", m === mode);

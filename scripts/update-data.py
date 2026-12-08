@@ -177,8 +177,8 @@ def main():
                 prev_meta = json.loads(prev_meta_path.read_text(encoding="utf-8"))
                 if (prev_meta.get("records") == len(records)
                         and prev_meta.get("data_date") == data_date):
-                    generated = prev_meta["generated"]
-                    generated_label = prev_meta["generated_label"]
+                    prev_pair = (prev_meta["generated"], prev_meta["generated_label"])
+                    generated, generated_label = prev_pair
             except Exception:  # noqa: BLE001 - unreadable meta: fall back to today
                 pass
         meta = {
