@@ -110,7 +110,12 @@ def main():
     names = [n for n in zf.namelist() if n.lower().endswith(".csv")]
     if not names:
         raise SystemExit("no CSV inside the downloaded zip")
-    text = zf.read(names[0]).decode("utf-8")
+    ken_all = [n for n in names if "ken_all" in n.lower()]
+    if len(ken_all) == 1:
+        names = ken_all
+    elif len(names) > 1:
+        raise SystemExit(f"multiple CSVs in zip and no unique ken_all file: {names}")
+    text = zf.read(names[0]).decode("utf-8-sig")
 
     records = []  # [zip7, pref, city, town, prefKana, cityKana, townKana, pp]
     for row in csv.reader(io.StringIO(text)):
@@ -163,13 +168,26 @@ def main():
         else:
             data_date = data_label = "不明"
         now = datetime.now(timezone.utc)
+        generated, generated_label = now.strftime("%Y-%m-%d"), jp_label(now)
+        # Keep the previous generated date when the dataset itself is
+        # unchanged, so no-op monthly runs produce no commit.
+        prev_meta_path = DATA_DIR / "meta.json"
+        if prev_meta_path.exists():
+            try:
+                prev_meta = json.loads(prev_meta_path.read_text(encoding="utf-8"))
+                if (prev_meta.get("records") == len(records)
+                        and prev_meta.get("data_date") == data_date):
+                    prev_pair = (prev_meta["generated"], prev_meta["generated_label"])
+                    generated, generated_label = prev_pair
+            except Exception:  # noqa: BLE001 - unreadable meta: fall back to today
+                pass
         meta = {
             "source": "日本郵便 郵便番号データ（KEN_ALL・UTF-8版）",
             "source_url": used_url,
             "data_date": data_date,
             "data_label": data_label,
-            "generated": now.strftime("%Y-%m-%d"),
-            "generated_label": jp_label(now),
+            "generated": generated,
+            "generated_label": generated_label,
             "records": len(records),
         }
         (staging / "meta.json").write_text(

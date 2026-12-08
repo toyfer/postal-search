@@ -33,25 +33,45 @@ function fmtZip(zip) { return zip.slice(0, 3) + "-" + zip.slice(3); }
 /* ---------- データ取得 ---------- */
 async function fetchJSON(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(url + " " + res.status);
+  if (!res.ok) {
+    const e = new Error(url + " " + res.status);
+    e.status = res.status;
+    throw e;
+  }
   return res.json();
 }
-async function loadZipBucket(ddd) {
-  if (!state.zipCache.has(ddd)) {
-    state.zipCache.set(ddd, await fetchJSON(`data/zip/${ddd}.json`));
+/* Caches store promises so concurrent searches share one fetch.
+   A rejected promise is evicted immediately, so the retry button (and any
+   later search) genuinely re-fetches instead of replaying the failure. */
+function cachePromise(map, key, factory) {
+  if (!map.has(key)) {
+    const p = factory();
+    p.catch(() => { if (map.get(key) === p) map.delete(key); });
+    map.set(key, p);
   }
-  return state.zipCache.get(ddd);
+  return map.get(key);
+}
+async function loadZipBucket(ddd) {
+  return cachePromise(state.zipCache, ddd, async () => {
+    try {
+      return await fetchJSON(`data/zip/${ddd}.json`);
+    } catch (e) {
+      /* Prefixes with no assigned codes have no bucket file: that is
+         "not found", not a network error. (Resolves, so it stays cached.) */
+      if (e.status === 404) return {};
+      throw e;
+    }
+  });
 }
 async function loadPref(pp) {
-  if (!state.prefCache.has(pp)) {
+  return cachePromise(state.prefCache, pp, async () => {
     const rows = await fetchJSON(`data/pref/${pp}.json`);
-    state.prefCache.set(pp, rows.map((r) => ({
+    return rows.map((r) => ({
       zip: r[0], pref: r[1], city: r[2], town: r[3],
       pK: r[4], cK: r[5], tK: r[6],
       _h: norm(r[1] + r[2] + r[3] + r[4] + r[5] + r[6]),
-    })));
-  }
-  return state.prefCache.get(pp);
+    }));
+  });
 }
 async function loadPrefs() {
   if (!state.prefs) state.prefs = await fetchJSON("data/prefs.json");
@@ -151,27 +171,32 @@ async function zipSearch() {
     }
     statusEl().textContent = "郵便番号7桁（または番号帯を見る場合は3桁）で入力してください。";
   } catch (e) {
+    if (seq !== state.seq) return;
     renderError();
   }
 }
 
 /* ---------- 住所から検索 ---------- */
 async function resolvePrefs(rawNorm, tokens) {
-  // Match when the query contains the full name, or a query token (≥2 chars)
-  // is a prefix of the name — e.g. 仙台 / センダイシ for 仙台市青葉区.
-  const matches = (name) => {
+  // Match when the query contains the full name, or a query token is a
+  // prefix of the name — e.g. 仙台 / センダイシ for 仙台市青葉区.
+  // Kana prefixes of a prefecture name need ≥3 chars: 2-char kana prefixes
+  // are ambiguous (フク -> 福島/福井/福岡, ミヤ -> 宮城/宮崎).
+  const matches = (name, minPrefix) => {
     const n = norm(name);
     if (rawNorm.includes(n)) return true;
-    return tokens.some((t) => t.length >= 2 && n.startsWith(t));
+    return tokens.some((t) => t.length >= minPrefix && n.startsWith(t));
   };
   const prefs = await loadPrefs();
   for (const [pp, name, kana] of prefs) {
-    if (matches(name) || matches(kana)) return [pp];
+    if (matches(name, 2) || matches(kana, 3)) return [pp];
   }
   const cities = await loadCities();
   const found = [];
   for (const [pp, , city, cityKana] of cities) {
-    if (matches(city) || matches(cityKana)) {
+    /* Same ambiguity rule for city kana: a 2-char kana prefix (フク, ミヤ)
+       matches many cities across prefectures, so require >= 3 chars. */
+    if (matches(city, 2) || matches(cityKana, 3)) {
       if (!found.includes(pp)) found.push(pp);
       if (found.length >= 3) break;
     }
@@ -188,7 +213,11 @@ async function addrSearch() {
   alertEl().textContent = "";
   $("retry-btn").classList.add("hidden");
   if (!raw) return;
-  const tokens = raw.split(/\s+/).map(norm).filter(Boolean);
+  /* Split mixed kanji/kana tokens at script boundaries: the haystack is a
+     kanji run followed by a kana run, so 仙台市あおばく can only match as
+     the two sub-tokens 仙台市 + アオバク. */
+  const tokens = raw.split(/\s+/).map(norm).filter(Boolean)
+    .flatMap((t) => t.match(/[ァ-ヶー]+|[^ァ-ヶー]+/g) || [t]);
   if (!tokens.length) return;
   try {
     let pps;
@@ -212,6 +241,7 @@ async function addrSearch() {
     if (rows.length) render(rows, `住所「${raw}」`, 200);
     else renderZero(`住所「${raw}」`);
   } catch (e) {
+    if (seq !== state.seq) return;
     renderError();
   }
 }
@@ -223,6 +253,7 @@ function debounce(fn, ms) {
 }
 
 function switchMode(mode) {
+  state.seq++;  // invalidate any in-flight search from the previous mode
   state.mode = mode;
   for (const m of ["zip", "addr"]) {
     $("tab-" + m).classList.toggle("active", m === mode);
@@ -232,6 +263,8 @@ function switchMode(mode) {
   resultsEl().innerHTML = "";
   statusEl().textContent = "";
   alertEl().textContent = "";
+  $("retry-btn").classList.add("hidden");
+  state.lastSearch = null;
   if (mode === "zip" && normDigits($("zip-query").value)) zipSearch();
   if (mode === "addr" && $("addr-query").value.trim()) addrSearch();
 }
