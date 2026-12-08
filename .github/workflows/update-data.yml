@@ -1,0 +1,45 @@
+name: Update postal data
+
+# Monthly auto-update from Japan Post KEN_ALL (UTF-8 edition), which
+# Japan Post refreshes at the end of each month. Also runnable manually
+# via workflow_dispatch. The actual work is done by
+# scripts/update-data.py — the same script used for manual updates —
+# so both paths share one implementation.
+
+on:
+  schedule:
+    # 5th day of each month, 03:42 UTC (12:42 JST)
+    - cron: "42 3 5 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Fetch latest KEN_ALL and rebuild JSON
+        run: python3 scripts/update-data.py
+
+      - name: Commit and push if data changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No data changes; nothing to commit."
+          else
+            git commit -m "data: auto-update from Japan Post KEN_ALL ($(date -u +%F))"
+            git push
+          fi

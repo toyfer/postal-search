@@ -1,0 +1,20 @@
+/* postal-search page-specific styles.
+   Unlayered on purpose: page styles win over the vendored suite.css
+   (which is layered). See zengin-search/DESIGN.md. */
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px;
+  clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+}
+
+.field-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.field-row .field { margin-bottom: 6px; }
+.field-pref { flex: 0 1 180px; }
+.field-addr { flex: 1 1 260px; }
+
+td.zip, th.zip { font-size: 1.02rem; font-weight: 600; }
+td .kana { line-height: 1.45; }
+
+@media (max-width: 560px) {
+  .field-pref { flex-basis: 100%; }
+}
